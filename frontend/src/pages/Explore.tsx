@@ -14,14 +14,21 @@ export default function Explore() {
   const [f, setF] = useState({ ...blank, q: params.get('q') ?? '', category_id: params.get('category_id') ?? '' })
   const [dq, setDq] = useState(f.q); const [page, setPage] = useState(1)
   const [showFilters, setShowFilters] = useState(false)
-  const [natural, setNatural] = useState(''); const [interpreting, setInterpreting] = useState(false); const [interpretation, setInterpretation] = useState(''); const [interpretError, setInterpretError] = useState('')
+  const [natural, setNatural] = useState(''); const [interpreting, setInterpreting] = useState(false); const [interpretation, setInterpretation] = useState(''); const [interpretError, setInterpretError] = useState(''); const [pendingCategory, setPendingCategory] = useState<string | null>(null)
   const geo = useGeolocation(); const fav = useFavourites()
   useEffect(() => { const t = setTimeout(() => setDq(f.q), 300); return () => clearTimeout(t) }, [f.q])
   useEffect(() => { setF((old) => ({ ...old, category_id: params.get('category_id') ?? '', q: params.get('q') ?? '' })); setPage(1) }, [params])
   const cats = useAsync(() => api.get<{ items: Category[] }>('/categories'), [])
+  useEffect(() => {
+    if (!pendingCategory || !cats.data) return
+    const categoryId = cats.data.items.find((c) => c.name === pendingCategory)?.id
+    if (categoryId) setF((old) => ({ ...old, category_id: String(categoryId) }))
+    else setInterpretError(`The suggested category “${pendingCategory}” is unavailable. Other search filters are still active.`)
+    setPendingCategory(null)
+  }, [pendingCategory, cats.data])
   const { data, loading, error, reload } = useAsync(() => api.get<{ items: Resource[]; total: number; page_size: number }>('/resources' + qs({ ...f, q: dq, lat: geo.pos?.[0], lng: geo.pos?.[1], page })), [dq, f.category_id, f.min_price, f.max_price, f.min_rating, f.availability, f.location, f.sort, f.radius_km, geo.pos, page])
-  const set = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setPage(1); setF((old) => ({ ...old, [k]: e.target.value })) }
-  const clear = () => { setF(blank); setDq(''); setNatural(''); setInterpretation(''); setInterpretError(''); setPage(1); geo.setPos(null) }
+  const set = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { if (k === 'category_id') setPendingCategory(null); setPage(1); setF((old) => ({ ...old, [k]: e.target.value })) }
+  const clear = () => { setPendingCategory(null); setF(blank); setDq(''); setNatural(''); setInterpretation(''); setInterpretError(''); setPage(1); geo.setPos(null) }
   const interpret = async () => {
     if (natural.trim().length < 3) { setInterpretError('Enter a short search request first.'); return }
     setInterpreting(true); setInterpretError('')
@@ -29,9 +36,11 @@ export default function Explore() {
       const result = await api.post<Interpretation>('/intelligence/search/interpret', { text: natural.trim() })
       const x = result.filters
       const categoryId = cats.data?.items.find((c) => c.name === x.category)?.id
+      setPendingCategory(x.category && !cats.data ? x.category : null)
+      if (x.category && cats.data && !categoryId) setInterpretError(`The suggested category “${x.category}” is unavailable. Other search filters are still active.`)
       setF({ ...blank, q: x.keywords.join(' '), category_id: categoryId ? String(categoryId) : '', max_price: x.max_price == null ? '' : String(x.max_price), min_rating: x.min_rating == null ? '' : String(x.min_rating), location: x.location ?? '', sort: x.sort })
       setPage(1); setShowFilters(true)
-      setInterpretation(result.source === 'external-ai' ? 'An external AI model interpreted your words. The structured filters below control the search.' : 'Local language rules interpreted your words. The structured filters below control the search.')
+      setInterpretation((result.source === 'external-ai' ? 'An external AI model interpreted your words. ' : 'Local language rules interpreted your words. ') + (x.category && !cats.data ? 'The category filter will apply when categories load; other filters are active now.' : 'The structured filters below control the search.'))
       if (x.near_me) geo.request()
     } catch (e) { setInterpretError((e as Error).message) } finally { setInterpreting(false) }
   }
@@ -42,6 +51,7 @@ export default function Explore() {
     <Card className="mb-5 space-y-4"><div className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-700"><span className="flex items-center gap-2"><SlidersHorizontal size={17} className="text-teal-700" /> Search and filters</span><button type="button" aria-expanded={showFilters} onClick={() => setShowFilters((x) => !x)} className="inline-flex items-center gap-1 text-teal-800 md:hidden">{showFilters ? 'Hide' : 'Filters'}<ChevronDown size={15} className={showFilters ? 'rotate-180' : ''} /></button></div>
       <div className="rounded-xl border border-teal-100 bg-teal-50 p-3"><label className="text-xs font-semibold text-teal-900" htmlFor="natural-search">Describe what you need</label><div className="mt-1 flex flex-col gap-2 sm:flex-row"><input id="natural-search" className={inputCls} placeholder="Find an EV charger under ₹100 per hour in Pune" value={natural} maxLength={300} onChange={(e) => setNatural(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); interpret() } }} /><Button type="button" busy={interpreting} onClick={interpret}>Interpret search</Button></div><p className="mt-1 text-xs text-slate-600">Optional. Ordinary search still works. If an external AI provider is configured, your search text is sent to it for interpretation.</p>{interpretation && <p className="mt-2 text-xs text-teal-900" role="status">{interpretation}</p>}{interpretError && <p className="mt-2 text-xs text-red-700" role="alert">{interpretError}</p>}</div>
       <div className="relative"><Search size={18} className="absolute left-3 top-3 text-slate-400" /><input className={`${inputCls} pl-10`} placeholder="Search by name or description" aria-label="Search resources" value={f.q} onChange={set('q')} /></div>
+      {cats.error && <p className="text-sm text-red-700" role="alert">Categories are unavailable. <button type="button" className="font-semibold underline" onClick={() => cats.reload()}>Retry categories</button></p>}
       <div className={`${showFilters ? 'grid' : 'hidden'} gap-3 md:grid md:grid-cols-2 lg:grid-cols-4`}><label className="text-xs font-medium text-slate-600">Category<select className={`${inputCls} mt-1`} value={f.category_id} onChange={set('category_id')}><option value="">All categories</option>{cats.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="text-xs font-medium text-slate-600">Availability<select className={`${inputCls} mt-1`} value={f.availability} onChange={set('availability')}><option value="">Any availability</option><option>Available</option><option>Booked</option><option>Unavailable</option></select></label>
         <label className="text-xs font-medium text-slate-600">Minimum ₹/hr<input className={`${inputCls} mt-1`} type="number" min="0" placeholder="No minimum" value={f.min_price} onChange={set('min_price')} /></label>

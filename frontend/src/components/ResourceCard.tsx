@@ -17,7 +17,7 @@ export default function ResourceCard({ r, fav, onFav }: { r: Resource; fav?: boo
         <p className="flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} />{r.address}{r.distance_km != null && ` · ${Number(r.distance_km).toFixed(1)} km`}</p>
         <div className="mt-auto flex items-center justify-between pt-2">
           <span className="font-semibold">{inr(r.price_per_hour)}<span className="text-xs font-normal text-slate-500">/hr</span></span>
-          {r.review_count > 0 ? <span className="flex items-center gap-1 text-xs"><Star size={12} className="fill-amber-400 text-amber-400" />{r.avg_rating} ({r.review_count})</span> : <span className="text-xs text-slate-400">No reviews yet</span>}
+          {r.review_count > 0 ? <span className="flex items-center gap-1 text-xs"><Star size={12} className="fill-amber-400 text-amber-400" />{r.avg_rating} ({r.review_count})</span> : <span className="text-xs text-slate-600">No reviews yet</span>}
         </div>
         <Link to={`/resources/${r.id}`} className="mt-1 rounded-lg border border-teal-700 py-2 text-center text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700">View details</Link>
       </div>
