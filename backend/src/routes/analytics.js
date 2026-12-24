@@ -4,9 +4,9 @@ import { asyncHandler } from '../lib/http.js'
 import { authenticate } from '../middleware/auth.js'
 import { RESOURCE_COLS as COLS, RESOURCE_FROM as FROM } from '../lib/sql.js'
 import { distanceSql, validCoords } from '../services/geo.js'
-import { baselineForecast } from '../services/forecast.js'
+import { baselineForecast, demandInsights } from '../services/forecast.js'
 import { scoreResource } from '../services/recommend.js'
-import { parseSearchQuery, aiEnabled } from '../services/ai.js'
+import { interpretSearch, aiEnabled } from '../services/ai.js'
 const r = Router()
 r.use(authenticate)
 const num = (v) => (v === undefined || v === '' ? NaN : Number(v))
@@ -29,29 +29,41 @@ r.get('/recommendations', asyncHandler(async (req, res) => {
   const { rows: cats } = await pool.query('SELECT id, name FROM categories')
   let categoryId = Number.isInteger(num(q.category_id)) ? num(q.category_id) : null
   let maxPrice = Number.isFinite(num(q.max_price)) ? num(q.max_price) : null
-  let keywords = q.q ? String(q.q).toLowerCase().split(/\s+/).filter((w) => w.length > 2).slice(0, 8) : []
+  let keywords = []
   let aiUsed = false
+  let interpretationSource = 'none'
   if (q.q) {
-    const parsed = await parseSearchQuery(q.q, cats.map((c) => c.name))
-    if (parsed) {
-      aiUsed = true
-      if (!categoryId && parsed.category) categoryId = cats.find((c) => c.name === parsed.category)?.id ?? null
-      if (maxPrice === null && parsed.max_price) maxPrice = parsed.max_price
-      if (parsed.keywords.length) keywords = parsed.keywords.map((k) => k.toLowerCase())
-    }
+    const interpretation = await interpretSearch(q.q, cats.map((c) => c.name))
+    const parsed = interpretation.filters
+    interpretationSource = interpretation.source
+    aiUsed = interpretation.source === 'external-ai'
+    if (!categoryId && parsed.category) categoryId = cats.find((c) => c.name === parsed.category)?.id ?? null
+    if (maxPrice === null && parsed.max_price) maxPrice = parsed.max_price
+    keywords = parsed.keywords
   }
   const lat = num(q.lat), lng = num(q.lng), hasLoc = validCoords(lat, lng)
   const start = q.start_at ? new Date(q.start_at) : null, end = q.end_at ? new Date(q.end_at) : null
   const window = start && end && !isNaN(start) && !isNaN(end) && end > start ? { start, end } : null
-  const { rows: cands } = await pool.query(`SELECT ${COLS}, ${hasLoc ? distanceSql('$1', '$2') : 'NULL'} AS distance_km ${FROM}
+  const { rows: cands } = await pool.query(`SELECT ${COLS}, ${hasLoc ? distanceSql('$1', '$2') : 'NULL'} AS distance_km,
+    (SELECT COUNT(*) FROM bookings cb WHERE cb.resource_id=r.id AND cb.status='Completed') AS completed_bookings ${FROM}
     WHERE r.is_suspended = FALSE AND r.owner_id <> ${hasLoc ? '$3' : '$1'} AND r.availability_status = 'Available' LIMIT 300`, [...(hasLoc ? [lat, lng] : []), uid])
   const { rows: past } = await pool.query('SELECT DISTINCT r.category_id FROM bookings b JOIN resources r ON r.id = b.resource_id WHERE b.borrower_id = $1', [uid])
+  const { rows: favourites } = await pool.query('SELECT f.resource_id, r.category_id FROM favourites f JOIN resources r ON r.id=f.resource_id WHERE f.user_id=$1', [uid])
+  const { rows: [profile] } = await pool.query('SELECT city FROM users WHERE id=$1', [uid])
+  const { rows: historyPrices } = await pool.query(`SELECT r.price_per_hour FROM bookings b JOIN resources r ON r.id=b.resource_id
+    WHERE b.borrower_id=$1 AND b.status IN ('Approved','Completed') ORDER BY b.created_at DESC LIMIT 20`, [uid])
+  const inferredBudget = historyPrices.length ? Math.round(historyPrices.reduce((sum, row) => sum + Number(row.price_per_hour), 0) / historyPrices.length * 1.25) : null
+  const budgetSource = maxPrice != null ? 'requested' : inferredBudget != null ? 'booking-history' : 'none'
+  if (maxPrice == null) maxPrice = inferredBudget
   let busy = new Set()
   if (window) { const { rows: rows } = await pool.query(`SELECT DISTINCT resource_id FROM bookings WHERE status IN ('Pending','Approved') AND start_at < $1 AND end_at > $2`, [window.end, window.start]); busy = new Set(rows.map((x) => x.resource_id)) }
-  const ctx = { categoryId, maxPrice, keywords, window, radiusKm: Number.isFinite(num(q.radius_km)) ? num(q.radius_km) : 15, pastCategories: new Set(past.map((p) => p.category_id)) }
+  const ctx = { categoryId, maxPrice, budgetSource, keywords, window, radiusKm: Number.isFinite(num(q.radius_km)) ? num(q.radius_km) : 15,
+    pastCategories: new Set(past.map((p) => p.category_id)), favouriteIds: new Set(favourites.map((f) => f.resource_id)),
+    favouriteCategories: new Set(favourites.map((f) => f.category_id)), city: profile?.city?.trim() || null }
   const items = cands.map((c) => ({ ...c, conflicts: busy.has(c.id) })).map((c) => ({ resource: c, ...scoreResource(c, ctx) }))
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 12)
-  res.json({ engine: aiUsed ? 'local-scoring + LLM query parsing' : 'local-scoring', ai_configured: aiEnabled(), ai_used: aiUsed, has_location: hasLoc, items })
+  res.json({ engine: aiUsed ? 'local-scoring + LLM query parsing' : 'local-scoring', ai_configured: aiEnabled(), ai_used: aiUsed,
+    interpretation_source: interpretationSource, has_location: hasLoc, has_history: past.length > 0, budget_source: budgetSource, items })
 }))
 
 r.get('/demand', asyncHandler(async (req, res) => {
@@ -65,6 +77,7 @@ r.get('/demand', asyncHandler(async (req, res) => {
     WHERE r.owner_id = $1 GROUP BY r.id, r.name ORDER BY booked_hours DESC`, [req.user.id])
   const { rows: dates } = await pool.query(`SELECT start_at FROM bookings WHERE status IN ('Approved','Completed')`)
   const { rows: [demo] } = await pool.query('SELECT COUNT(*) AS n FROM bookings b JOIN resources r ON r.id = b.resource_id WHERE r.is_demo = TRUE')
-  res.json({ byCategory, byMonth, byWeekday, byHour, utilization, forecast: baselineForecast(dates.map((d) => d.start_at)), includesDemoData: demo.n > 0, timezoneNote: 'Weekday and hour are in UTC.' })
+  res.json({ byCategory, byMonth, byWeekday, byHour, utilization, insights: demandInsights(byCategory, byMonth, byHour),
+    forecast: baselineForecast(dates.map((d) => d.start_at)), includesDemoData: demo.n > 0, timezoneNote: 'Weekday and hour are in UTC.' })
 }))
 export default r

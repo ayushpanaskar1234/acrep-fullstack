@@ -8,8 +8,10 @@
 **/.nyc_output/
 **/test-results/
 **/playwright-report/
+backend/tests/phase5-screenshots/
 **/.cache/
 **/.vite/
+**/.vercel/
 **/*.log
 **/*.log.*
 **/logs/
@@ -26,6 +28,10 @@ Thumbs.db
 **/*.backup
 **/*.bak
 **/*.sql.gz
+**/backups/
+**/dumps/
+**/*_backup.sql
+**/*_dump.sql
 **/*.pem
 **/*.key
 **/*.p12

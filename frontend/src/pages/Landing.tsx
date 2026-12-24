@@ -1,23 +1,38 @@
 import { Link } from 'react-router-dom'
-import { BatteryCharging, ParkingSquare, Wrench, WashingMachine, Printer, Sun, Search, CalendarCheck, Handshake, Zap, Sparkles, ShieldCheck } from 'lucide-react'
-const cats = [[BatteryCharging, 'EV Chargers'], [ParkingSquare, 'Parking'], [Wrench, 'Power Tools'], [WashingMachine, 'Washing Machines'], [Printer, 'Printers'], [Sun, 'Solar Energy']] as const
+import { ArrowRight, BatteryCharging, CalendarCheck, Handshake, ParkingSquare, Printer, Search, ShieldCheck, Sparkles, Sun, WashingMachine, Wrench, Zap } from 'lucide-react'
+import { api } from '../lib/api'
+import { useAsync } from '../lib/hooks'
+import type { Category, Resource } from '../lib/types'
+import { categoryArt } from '../components/ResourceMedia'
+import ResourceCard from '../components/ResourceCard'
+import { ErrorState, SkeletonCard } from '../components/ui'
+
+const icons: Record<string, typeof Search> = { 'EV Chargers': BatteryCharging, Parking: ParkingSquare, 'Power Tools': Wrench, 'Washing Machines': WashingMachine, Printers: Printer, 'Solar Energy': Sun }
 export default function Landing() {
-  return (
-    <div>
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4"><span className="flex items-center gap-2 text-lg font-bold text-teal-800"><Zap size={20} />ACREP</span>
-        <nav className="flex items-center gap-4 text-sm"><Link to="/explore">Explore</Link><Link to="/map">Map</Link><Link to="/login">Log in</Link><Link to="/register" className="rounded-lg bg-teal-700 px-3.5 py-2 text-white">Sign up</Link></nav></header>
-      <section className="bg-gradient-to-b from-teal-50 to-white px-5 py-20 text-center">
-        <h1 className="mx-auto max-w-3xl text-4xl font-bold tracking-tight md:text-5xl">Share what you don't use. Find what you need — nearby.</h1>
-        <p className="mx-auto mt-4 max-w-xl text-slate-600">ACREP is a community marketplace for under-used resources: EV chargers, parking, tools, appliances and more.</p>
-        <div className="mt-8 flex justify-center gap-3"><Link to="/explore" className="rounded-lg bg-teal-700 px-5 py-2.5 font-medium text-white">Explore resources</Link><Link to="/register" className="rounded-lg border border-teal-700 px-5 py-2.5 font-medium text-teal-800">Start sharing</Link></div>
-      </section>
-      <section className="mx-auto max-w-6xl px-5 py-14"><h2 className="mb-6 text-xl font-semibold">Browse by category</h2>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-6">{cats.map(([I, n]) => <Link key={n} to="/explore" className="flex flex-col items-center gap-2 rounded-xl border bg-white p-5 text-center text-sm transition hover:border-teal-600 hover:shadow"><I className="text-teal-700" />{n}</Link>)}</div></section>
-      <section className="mx-auto max-w-6xl px-5 pb-14"><h2 className="mb-6 text-xl font-semibold">How it works</h2>
-        <div className="grid gap-4 md:grid-cols-3">{[[Search, 'Discover', 'Search, filter and explore listings on the map.'], [CalendarCheck, 'Request', 'Pick a time slot; the owner approves or declines.'], [Handshake, 'Share', 'Owners earn from idle resources; borrowers save.']].map(([I, t, d], i) => { const Icon = I as typeof Search; return <div key={i} className="rounded-xl border bg-white p-5"><Icon className="text-teal-700" /><h3 className="mt-2 font-semibold">{t as string}</h3><p className="text-sm text-slate-600">{d as string}</p></div> })}</div></section>
-      <section className="mx-auto grid max-w-6xl gap-4 px-5 pb-14 md:grid-cols-2">
-        <div className="rounded-xl border bg-white p-5"><Sparkles className="text-teal-700" /><h3 className="mt-2 font-semibold">Transparent recommendations</h3><p className="text-sm text-slate-600">Rankings use a local scoring engine (distance, price, availability, your history) and always explain why. An external AI is used only if configured.</p></div>
-        <div className="rounded-xl border bg-white p-5"><ShieldCheck className="text-teal-700" /><h3 className="mt-2 font-semibold">Trust & honesty</h3><p className="text-sm text-slate-600">Reviews come only from completed bookings. Payments in this prototype are simulated — no real money moves.</p></div></section>
-      <footer className="border-t py-6 text-center text-xs text-slate-500">ACREP prototype · sample listings are labelled “Demo data”</footer>
-    </div>)
+  const categories = useAsync(() => api.get<{ items: Category[] }>('/categories'), [])
+  const featured = useAsync(() => api.get<{ items: Resource[] }>('/resources?page_size=3'), [])
+  return <div className="min-h-screen bg-slate-50">
+    <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <Link to="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-teal-800"><span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-700 text-white"><Zap size={19} /></span>ACREP</Link>
+      <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-3 text-sm font-medium sm:gap-6"><Link to="/explore">Explore</Link><Link to="/map">Map</Link><Link to="/login">Log in</Link><Link to="/register" className="rounded-xl bg-teal-700 px-4 py-2.5 text-white hover:bg-teal-800">Join ACREP</Link></nav>
+    </div></header>
+    <main><section className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 lg:grid-cols-2 lg:py-20">
+      <div><span className="mb-5 inline-block rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-teal-800">Share closer to home</span>
+        <h1 className="max-w-xl text-4xl font-extrabold leading-tight text-slate-950 sm:text-5xl lg:text-6xl">Useful things, shared by your community.</h1>
+        <p className="mt-5 max-w-lg text-lg leading-8 text-slate-600">Find tools, parking, chargers and more nearby. List what you own, discover what you need, and arrange a time that works.</p>
+        <div className="mt-8 flex flex-wrap gap-3"><Link to="/explore" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 font-semibold text-white shadow-sm hover:bg-teal-800">Explore resources <ArrowRight size={18} /></Link><Link to="/register" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-800 hover:border-teal-600">Start sharing</Link></div>
+        <p className="mt-5 text-xs text-slate-500">Listings marked Demo data are examples. Payments are simulated.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3" aria-label="Illustrative marketplace categories"><img className="h-64 w-full rounded-3xl object-cover shadow-md sm:h-80" src={categoryArt('Power Tools')} alt="Illustrative power tool" /><div className="grid gap-3"><img className="h-[7.75rem] w-full rounded-3xl object-cover shadow-md sm:h-[9.625rem]" src={categoryArt('EV Chargers')} alt="Illustrative EV charger" /><img className="h-[7.75rem] w-full rounded-3xl object-cover shadow-md sm:h-[9.625rem]" src={categoryArt('Parking')} alt="Illustrative parking space" /></div></div>
+    </section>
+    <section className="border-y border-slate-200 bg-white"><div className="mx-auto max-w-7xl px-5 py-14"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-teal-700">Browse</p><h2 className="mt-1 text-2xl font-bold">Find the right resource</h2></div><Link to="/explore" className="text-sm font-semibold text-teal-800">Explore all →</Link></div>
+      {categories.error ? <ErrorState text="Categories are unavailable right now." retry={categories.reload} /> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">{categories.data?.items.map((cat) => { const Icon = icons[cat.name] ?? Handshake; return <Link key={cat.id} to={`/explore?category_id=${cat.id}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-teal-400 hover:shadow-md"><img src={categoryArt(cat.name)} loading="lazy" alt="" className="h-24 w-full object-cover" /><div className="flex items-center gap-2 p-3 text-sm font-semibold"><Icon size={16} className="shrink-0 text-teal-700" />{cat.name}</div></Link> })}</div>}
+    </div></section>
+    <section className="mx-auto max-w-7xl px-5 py-14"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-teal-700">From the marketplace</p><h2 className="mt-1 text-2xl font-bold">Recently listed resources</h2></div><Link to="/explore" className="text-sm font-semibold text-teal-800">View all listings →</Link></div>
+      {featured.loading ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[1,2,3].map((n) => <SkeletonCard key={n} />)}</div> : featured.error ? <ErrorState text="Listings are unavailable right now." retry={featured.reload} /> : featured.data?.items.length ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{featured.data.items.map((r) => <ResourceCard key={r.id} r={r} />)}</div> : <p className="text-slate-600">No listings are available yet. Check back soon.</p>}
+    </section>
+    <section className="border-y border-slate-200 bg-white"><div className="mx-auto max-w-7xl px-5 py-16"><p className="text-xs font-bold uppercase tracking-widest text-teal-700">Simple by design</p><h2 className="mt-1 text-2xl font-bold">How sharing works</h2><div className="mt-8 grid gap-5 md:grid-cols-3">{[[Search,'Discover','Search listings, compare details and check nearby options.'],[CalendarCheck,'Request a time','Choose an available slot. The owner reviews your request.'],[Handshake,'Share with confidence','Arrange the hand-off and leave a review after completion.']].map(([Icon,title,body],i) => { const I = Icon as typeof Search; return <div key={title as string} className="rounded-2xl border border-slate-200 p-6"><span className="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-teal-700"><I size={21} /></span><p className="mt-5 text-xs font-bold text-teal-700">0{i+1}</p><h3 className="mt-1 text-lg font-bold">{title as string}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{body as string}</p></div> })}</div></div></section>
+    <section className="mx-auto grid max-w-7xl gap-5 px-5 py-14 md:grid-cols-2"><div className="rounded-3xl bg-teal-900 p-8 text-white"><ShieldCheck size={28} /><h2 className="mt-5 text-2xl font-bold">More use from what already exists</h2><p className="mt-3 leading-7 text-teal-50">Community sharing makes it easier to access occasional-use equipment and helps owners put idle resources to work.</p></div><div className="rounded-3xl border border-slate-200 bg-white p-8"><Sparkles size={28} className="text-teal-700" /><h2 className="mt-5 text-2xl font-bold">Recommendations you can understand</h2><p className="mt-3 leading-7 text-slate-600">ACREP ranks available listings with transparent local rules such as price, distance and category. You can see why a resource was suggested.</p><Link to="/recommendations" className="mt-5 inline-block font-semibold text-teal-800">Explore recommendations →</Link></div></section>
+    </main><footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-3 px-5 py-8 text-sm text-slate-600"><span className="font-bold text-teal-800">ACREP</span><span>Community resource exchange · Demo listings are labelled · Payments are simulated</span><div className="flex gap-4"><Link to="/explore">Explore</Link><Link to="/map">Map</Link></div></div></footer>
+  </div>
 }

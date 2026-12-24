@@ -14,6 +14,7 @@ export const config = {
   trustProxyHops,
   corsOrigin,
   databaseUrl: need('DATABASE_URL'),
+  dbSslCaBase64: process.env.DB_SSL_CA_BASE64 || '',
   dbPoolSize: poolSize,
   ai: { baseUrl: process.env.AI_BASE_URL || '', apiKey: process.env.AI_API_KEY || '', model: process.env.AI_MODEL || '' },
 }

@@ -28,11 +28,15 @@ r.get('/', optionalAuth, asyncHandler(async (req, res) => {
   if (STATUSES.includes(q.availability)) where.push(`r.availability_status = ${bind(q.availability)}`)
   if (q.location) where.push(`r.address ILIKE ${bind(esc(q.location))}`)
   const base = `SELECT ${COLS}, r.created_at AS resource_created_at, ${dist} AS distance_km ${FROM} WHERE ${where.join(' AND ')}`
-  const outer = `SELECT * FROM (${base}) results${hasLoc && Number.isFinite(num(q.radius_km)) ? ` WHERE distance_km <= ${bind(num(q.radius_km))}` : ''}`
+  const outerFilters = []
+  if (hasLoc && Number.isFinite(num(q.radius_km)) && num(q.radius_km) > 0) outerFilters.push(`distance_km <= ${bind(num(q.radius_km))}`)
+  if (Number.isFinite(num(q.min_rating)) && num(q.min_rating) >= 1 && num(q.min_rating) <= 5) outerFilters.push(`avg_rating >= ${bind(num(q.min_rating))} AND review_count > 0`)
+  const outer = `SELECT * FROM (${base}) results${outerFilters.length ? ` WHERE ${outerFilters.join(' AND ')}` : ''}`
   const countParams = [...params]
   let order = 'avg_rating DESC, resource_created_at DESC'
   if (q.sort === 'price_asc') order = 'price_per_hour ASC'
   else if (q.sort === 'price_desc') order = 'price_per_hour DESC'
+  else if (q.sort === 'rating') order = 'avg_rating DESC, review_count DESC'
   else if (q.sort === 'distance' && hasLoc) order = 'distance_km ASC'
   else if (q.q) { const p = bind(esc(q.q)); order = `(CASE WHEN name ILIKE ${p} THEN 2 ELSE 0 END + CASE WHEN description ILIKE ${p} THEN 1 ELSE 0 END) DESC, ` + order }
   const page = Math.max(1, parseInt(q.page) || 1), size = Math.min(50, Math.max(1, parseInt(q.page_size) || 12))

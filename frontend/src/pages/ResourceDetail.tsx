@@ -10,6 +10,7 @@ import { dt, hoursBetween, inr, toIso } from '../lib/format'
 import { haversine } from '../lib/geo'
 import ResourceMap from '../components/ResourceMap'
 import ResourceCard from '../components/ResourceCard'
+import ResourceMedia from '../components/ResourceMedia'
 import { Badge, Button, Card, DemoBanner, ErrorState, Field, Modal, Spinner, inputCls } from '../components/ui'
 interface Rev { id: number; rating: number; comment: string; created_at: string; reviewer: string }
 export default function ResourceDetail() {
@@ -34,32 +35,33 @@ export default function ResourceDetail() {
     catch (e) { setErrs((e as ApiError).message) } finally { setBusy(false) }
   }
   const sendReport = async () => { try { await api.post('/reports', { resource_id: r.id, ...report }); toast('Report submitted. Thank you.', 'success'); setRep(false) } catch (e) { toast((e as Error).message, 'error') } }
+  const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-5">
         {!!r.is_demo && <DemoBanner text="This is a demo listing with an approximate location." />}
-        {r.image_url && <img src={r.image_url} alt="" className="h-56 w-full rounded-xl object-cover" />}
+        <ResourceMedia resource={r} eager className="h-64 rounded-2xl sm:h-80 lg:h-96" />
         <div><div className="flex flex-wrap items-center gap-2"><Badge tone="Completed">{r.category}</Badge><Badge>{r.availability_status}</Badge></div>
-          <h1 className="mt-2 text-2xl font-semibold">{r.name}</h1><p className="text-sm text-slate-500">{r.address}{dist != null && ` · ${dist.toFixed(1)} km from you`}</p>
+          <h1 className="mt-3 text-3xl font-bold">{r.name}</h1><p className="mt-1 text-sm text-slate-600">{r.address}{dist != null && ` · ${dist.toFixed(1)} km from you`}</p>
           <div className="mt-3 flex gap-2"><Button variant="outline" onClick={() => fav.toggle(r.id)}><Heart size={14} className={fav.ids.has(r.id) ? 'fill-red-500 text-red-500' : ''} />{fav.ids.has(r.id) ? 'Saved' : 'Save'}</Button>
             <Button variant="outline" onClick={geo.request} busy={geo.busy}><LocateFixed size={14} />Distance from me</Button>
             {user && !mine && <Button variant="ghost" onClick={() => setRep(true)}><Flag size={14} />Report</Button>}</div></div>
-        <Card><p className="whitespace-pre-line text-sm">{r.description}</p><p className="mt-3 text-xs text-slate-500">Listed by {r.owner_name}{r.owner_city && ` · ${r.owner_city}`}</p></Card>
+        <Card><h2 className="mb-2 text-lg font-semibold">About this resource</h2><p className="whitespace-pre-line text-sm leading-7 text-slate-700">{r.description}</p><p className="mt-4 border-t pt-3 text-sm text-slate-600">Listed by <span className="font-semibold text-slate-800">{r.owner_name}</span>{r.owner_city && ` · ${r.owner_city}`}</p></Card>
         <ResourceMap resources={[r]} center={[Number(r.latitude), Number(r.longitude)]} zoom={14} height={260} user={geo.pos} />
         <Card><h2 className="mb-2 font-semibold">Reviews {revs.data?.average != null && <span className="ml-2 text-sm font-normal"><Star size={14} className="mr-1 inline fill-amber-400 text-amber-400" />{revs.data.average} ({revs.data.count})</span>}</h2>
           {!revs.data?.items.length ? <p className="text-sm text-slate-500">No reviews yet. Only borrowers with completed bookings can review.</p> : revs.data.items.map((v) => <div key={v.id} className="border-t py-2 text-sm"><b>{v.reviewer}</b> · {v.rating}/5 · <span className="text-slate-500">{dt(v.created_at)}</span>{v.comment && <p>{v.comment}</p>}</div>)}</Card>
         {!!sim.data?.items.length && <div><h2 className="mb-2 font-semibold">Similar resources</h2><div className="grid gap-4 sm:grid-cols-2">{sim.data.items.slice(0, 2).map((s) => <ResourceCard key={s.id} r={s} />)}</div></div>}
       </div>
-      <Card className="h-fit space-y-3 lg:sticky lg:top-6">
-        <p className="text-xl font-semibold">{inr(r.price_per_hour)}<span className="text-sm font-normal text-slate-500">/hr</span></p>
+      <Card className="h-fit space-y-4 lg:sticky lg:top-20">
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Hourly price</p><p className="mt-1 text-3xl font-bold text-slate-900">{inr(r.price_per_hour)}<span className="text-sm font-normal text-slate-500"> / hour</span></p></div>
         {mine ? <Link to={`/resources/${r.id}/edit`} className="block rounded-lg border py-2 text-center text-sm">Edit this listing</Link>
           : user && !isBorrower ? <p className="text-sm text-slate-500">Switch your account type to Borrower or Both in Profile to book.</p> : <>
-          <Field label="Date"><input className={inputCls} type="date" min={new Date().toISOString().slice(0, 10)} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <div className="border-t pt-4"><h2 className="mb-3 font-semibold">Request a booking</h2><Field label="Date"><input className={inputCls} type="date" min={localToday} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field></div>
           <div className="grid grid-cols-2 gap-2"><Field label="Start"><input className={inputCls} type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field><Field label="End"><input className={inputCls} type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field></div>
           {!!busyDay.data?.items.length && <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800"><p className="font-medium">Already taken on this date:</p>{busyDay.data.items.map((b, i) => <p key={i}>{dt(b.start_at)} – {new Date(b.end_at).toLocaleTimeString(undefined, { timeStyle: 'short' })} ({b.status})</p>)}</div>}
-          <p className="text-sm text-slate-600">Duration: {hours > 0 ? `${hours.toFixed(2)} h` : '—'}<br />Estimated total: <b>{inr(est)}</b> <span className="text-xs">(final amount is calculated by the server)</span></p>
-          {errs && <p role="alert" className="text-sm text-red-600">{errs}</p>}
-          <Button className="w-full" onClick={book} busy={busy} disabled={r.availability_status !== 'Available'}>{user ? 'Book resource' : 'Log in to book'}</Button>
+          <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><div className="flex justify-between"><span>Duration</span><b>{hours > 0 ? `${hours.toFixed(2)} hours` : '—'}</b></div><div className="mt-2 flex justify-between border-t pt-2"><span>Estimated total</span><b className="text-lg text-slate-900">{inr(est)}</b></div><p className="mt-1 text-xs text-slate-500">The server calculates the final amount after validating your dates.</p></div>
+          {errs && <p role="alert" aria-live="polite" className="text-sm text-red-700">{errs}</p>}
+          <Button className="w-full" onClick={book} busy={busy} disabled={r.availability_status !== 'Available'}>{user ? 'Request booking' : 'Log in to book'}</Button>
           {r.availability_status !== 'Available' && <p className="text-xs text-slate-500">This resource is currently {r.availability_status.toLowerCase()}.</p>}</>}
       </Card>
       <Modal open={rep} title="Report this listing" onClose={() => setRep(false)}><div className="space-y-3">

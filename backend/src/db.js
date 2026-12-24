@@ -1,6 +1,10 @@
 import pg from 'pg'
 import { readFileSync } from 'node:fs'
 import { config } from './config.js'
+const ca = config.dbSslCaBase64
+  ? Buffer.from(config.dbSslCaBase64, 'base64').toString('utf8')
+  : readFileSync(new URL('../supabase-ca.crt', import.meta.url), 'utf8')
+if (!/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(ca)) throw new Error('A valid Supabase CA certificate is required')
 const connectionUrl = new URL(config.databaseUrl)
 if (!['postgres:', 'postgresql:'].includes(connectionUrl.protocol) || !connectionUrl.hostname) throw new Error('DATABASE_URL must be a PostgreSQL connection URL')
 if (connectionUrl.searchParams.get('sslmode') === 'disable') throw new Error('DATABASE_URL cannot disable TLS')
@@ -18,7 +22,7 @@ pg.types.setTypeParser(20, safeNumber)   // COUNT(*) and other int8 aggregates
 pg.types.setTypeParser(16, (value) => value === 't' ? 1 : 0) // preserve numeric flag API contract
 export const pool = new pg.Pool({ connectionString: connectionUrl.toString(), max: config.dbPoolSize,
   connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000,
-  ssl: { ca: readFileSync(new URL('../supabase-ca.crt', import.meta.url), 'utf8'), rejectUnauthorized: true },
+  ssl: { ca, rejectUnauthorized: true },
   options: '-c search_path=acrep,pg_catalog,pg_temp -c TimeZone=UTC' })
 pool.on('error', () => console.error('An idle PostgreSQL connection failed'))
 export async function tx(fn) {

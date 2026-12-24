@@ -12,15 +12,15 @@ const icon = (r: Resource) => L.divIcon({ className: '', iconSize: [28, 28], ico
 const dot = (c: string) => L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<div style="background:${c};width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px ${c}"></div>` })
 function Recenter({ center, zoom }: { center: [number, number]; zoom?: number }) { const map = useMap(); useEffect(() => { map.flyTo(center, zoom ?? map.getZoom()) }, [center[0], center[1]]); return null } // eslint-disable-line
 function Picker({ onPick }: { onPick: (lat: number, lng: number) => void }) { useMapEvents({ click: (e) => onPick(e.latlng.lat, e.latlng.lng) }); return null }
-export default function ResourceMap({ resources, center, zoom = 12, height = 420, user, pin, onPick, radiusKm }: { resources: Resource[]; center: [number, number]; zoom?: number; height?: number; user?: [number, number] | null; pin?: [number, number] | null; onPick?: (lat: number, lng: number) => void; radiusKm?: number }) {
+export default function ResourceMap({ resources, center, zoom = 12, height = 420, user, pin, onPick, radiusKm, onSelect }: { resources: Resource[]; center: [number, number]; zoom?: number; height?: number; user?: [number, number] | null; pin?: [number, number] | null; onPick?: (lat: number, lng: number) => void; radiusKm?: number; onSelect?: (id: number) => void }) {
   return (
     <MapContainer center={center} zoom={zoom} style={{ height, borderRadius: 12 }} scrollWheelZoom>
       <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Recenter center={center} zoom={zoom} />
       {onPick && <Picker onPick={onPick} />}
       {resources.map((r) => (
-        <Marker key={r.id} position={[Number(r.latitude), Number(r.longitude)]} icon={icon(r)}>
-          <Popup><div className="text-sm"><p className="font-semibold">{r.name}</p><p>{inr(r.price_per_hour)}/hr · {r.availability_status}</p>{r.distance_km != null && <p>{Number(r.distance_km).toFixed(1)} km away</p>}<Link to={`/resources/${r.id}`} className="font-medium text-teal-700">View details →</Link></div></Popup>
+        <Marker key={r.id} position={[Number(r.latitude), Number(r.longitude)]} icon={icon(r)} eventHandlers={onSelect ? { click: () => onSelect(r.id) } : undefined}>
+          <Popup><div className="space-y-1 text-sm"><p className="font-semibold">{r.name}</p><p className="text-slate-600">{r.category} · {r.availability_status}</p><p className="font-semibold text-teal-800">{inr(r.price_per_hour)} / hour</p>{r.distance_km != null && <p>{Number(r.distance_km).toFixed(1)} km away</p>}<Link to={`/resources/${r.id}`} className="font-medium text-teal-700">View details →</Link></div></Popup>
         </Marker>))}
       {user && <><Marker position={user} icon={dot('#2563eb')} />{radiusKm && <Circle center={user} radius={radiusKm * 1000} pathOptions={{ color: '#2563eb', weight: 1, fillOpacity: 0.05 }} />}</>}
       {pin && <Marker position={pin} icon={dot('#dc2626')} />}

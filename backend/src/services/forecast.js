@@ -18,3 +18,16 @@ export function baselineForecast(dates, now = new Date(), { minWeeks = 8, minBoo
   const level = Math.round(mean(history.slice(-window)) * 10) / 10
   return { sufficient: true, method: `${window}-week moving average (flat projection)`, weeks, history, forecast: new Array(horizon).fill(level), backtestMae: Math.round(mean(errs) * 100) / 100 }
 }
+
+export function demandInsights(byCategory, byMonth, byHour) {
+  const total = byCategory.reduce((sum, row) => sum + Number(row.bookings || 0), 0)
+  const top = [...byCategory].filter((row) => Number(row.bookings) > 0).sort((a, b) => Number(b.bookings) - Number(a.bookings))[0]
+  const peak = [...byHour].filter((row) => Number(row.bookings) > 0).sort((a, b) => Number(b.bookings) - Number(a.bookings))[0]
+  const months = [...byMonth].sort((a, b) => String(a.ym).localeCompare(String(b.ym)))
+  const recent = months.at(-1), previous = months.at(-2)
+  const trend = recent && previous && Number(previous.bookings) > 0
+    ? { from: previous.ym, to: recent.ym, change_percent: Math.round((Number(recent.bookings) - Number(previous.bookings)) / Number(previous.bookings) * 100) }
+    : null
+  return { historical_bookings: total, top_category: top ? { name: top.name, bookings: Number(top.bookings) } : null,
+    peak_hour_utc: peak ? { hour: Number(peak.hr), bookings: Number(peak.bookings) } : null, trend }
+}

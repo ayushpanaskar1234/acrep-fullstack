@@ -16,6 +16,7 @@ import favourites from './routes/favourites.js'
 import reports from './routes/reports.js'
 import analytics from './routes/analytics.js'
 import admin from './routes/admin.js'
+import intelligence from './routes/intelligence.js'
 const app = express()
 app.disable('x-powered-by')
 if (config.trustProxyHops) app.set('trust proxy', config.trustProxyHops)
@@ -36,6 +37,7 @@ app.use('/api/auth', auth); app.use('/api/categories', categories); app.use('/ap
 app.use('/api/bookings', bookings); app.use('/api/payments', payments); app.use('/api/reviews', reviews)
 app.use('/api/notifications', notifications); app.use('/api/favourites', favourites); app.use('/api/reports', reports)
 app.use('/api/analytics', analytics); app.use('/api/admin', admin)
+app.use('/api/intelligence', intelligence)
 app.use((_q, _r, next) => next(new HttpError(404, 'Not found')))
 app.use(errorHandler)
 app.listen(config.port, () => console.log(`ACREP API listening on :${config.port}`))

@@ -5,7 +5,7 @@ import { useAuth } from '../context/Auth'
 import { useToast } from '../context/Toast'
 import { ApiError } from '../lib/api'
 import { Button, Card, Field, inputCls } from '../components/ui'
-const Shell = ({ title, children }: { title: string; children: React.ReactNode }) => <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4"><Card className="w-full max-w-md"><Link to="/" className="mb-3 flex items-center gap-2 font-bold text-teal-800"><Zap size={18} />ACREP</Link><h1 className="mb-4 text-xl font-semibold">{title}</h1>{children}</Card></div>
+const Shell = ({ title, children }: { title: string; children: React.ReactNode }) => <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 sm:p-8"><Card className="w-full max-w-lg p-6 sm:p-8"><Link to="/" className="mb-7 inline-flex items-center gap-2 text-lg font-extrabold text-teal-800"><span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-700 text-white"><Zap size={18} /></span>ACREP</Link><h1 className="mb-2 text-3xl font-bold">{title}</h1><p className="mb-6 text-sm text-slate-600">Your community marketplace account</p>{children}</Card></div>
 const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export function Login() {
   const { login } = useAuth(); const nav = useNavigate(); const toast = useToast()
@@ -46,10 +46,10 @@ export function Register() {
     <Shell title="Create your account"><form onSubmit={submit} noValidate className="space-y-3">
       <Field label="Full name" error={errs.full_name}><input className={inputCls} value={f.full_name} onChange={set('full_name')} /></Field>
       <Field label="Email" error={errs.email}><input className={inputCls} type="email" value={f.email} onChange={set('email')} /></Field>
-      <div className="grid grid-cols-2 gap-3"><Field label="Phone" error={errs.phone}><input className={inputCls} value={f.phone} onChange={set('phone')} /></Field>
+      <div className="grid gap-3 sm:grid-cols-2"><Field label="Phone (optional)" error={errs.phone}><input className={inputCls} type="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} /></Field>
         <Field label="Password" error={errs.password}><input className={inputCls} type="password" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field></div>
       <Field label="Address" error={errs.address}><input className={inputCls} value={f.address} onChange={set('address')} /></Field>
-      <div className="grid grid-cols-2 gap-3"><Field label="City" error={errs.city}><input className={inputCls} value={f.city} onChange={set('city')} /></Field><Field label="Pincode" error={errs.pincode}><input className={inputCls} value={f.pincode} onChange={set('pincode')} /></Field></div>
+      <div className="grid gap-3 sm:grid-cols-2"><Field label="City (optional)" error={errs.city}><input className={inputCls} value={f.city} onChange={set('city')} /></Field><Field label="Pincode (optional)" error={errs.pincode}><input className={inputCls} value={f.pincode} onChange={set('pincode')} /></Field></div>
       <Field label="Account type"><select className={inputCls} value={f.account_type} onChange={set('account_type')}><option>Borrower</option><option>Owner</option><option>Both</option></select></Field>
       <Button className="w-full" busy={busy}>Create account</Button>
       <p className="text-center text-sm text-slate-500">Already registered? <Link className="text-teal-700" to="/login">Log in</Link></p></form></Shell>)

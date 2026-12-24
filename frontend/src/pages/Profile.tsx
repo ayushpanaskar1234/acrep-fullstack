@@ -16,8 +16,8 @@ export default function Profile() {
       <Card><p className="mb-4 text-sm text-slate-500">{user?.email} {user?.role === 'admin' && <Badge tone="demo">Admin</Badge>}</p>
         <form onSubmit={submit} className="space-y-3">
           <Field label="Full name" error={errs.full_name}><input className={inputCls} value={f.full_name} onChange={set('full_name')} /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="Phone" error={errs.phone}><input className={inputCls} value={f.phone} onChange={set('phone')} /></Field><Field label="Account type"><select className={inputCls} value={f.account_type} onChange={set('account_type')}><option>Borrower</option><option>Owner</option><option>Both</option></select></Field></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Field label="Phone" error={errs.phone}><input className={inputCls} type="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} /></Field><Field label="Account type"><select className={inputCls} value={f.account_type} onChange={set('account_type')}><option>Borrower</option><option>Owner</option><option>Both</option></select></Field></div>
           <Field label="Address" error={errs.address}><input className={inputCls} value={f.address} onChange={set('address')} /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="City" error={errs.city}><input className={inputCls} value={f.city} onChange={set('city')} /></Field><Field label="Pincode" error={errs.pincode}><input className={inputCls} value={f.pincode} onChange={set('pincode')} /></Field></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Field label="City" error={errs.city}><input className={inputCls} value={f.city} onChange={set('city')} /></Field><Field label="Pincode" error={errs.pincode}><input className={inputCls} value={f.pincode} onChange={set('pincode')} /></Field></div>
           <Button busy={busy}>Save changes</Button></form></Card></div>)
 }
